@@ -1,0 +1,99 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:Style src="project://database/Assets/UI/ApartmentHUD.uss" />
+    <ui:VisualElement name="root-screen" class="root-screen" picking-mode="Ignore">
+        <!-- Top HUD -->
+        <ui:VisualElement name="hud-top" class="hidden" picking-mode="Ignore">
+            <ui:VisualElement class="hud-pill" picking-mode="Ignore">
+                <ui:VisualElement name="power-dot" class="status-dot" picking-mode="Ignore" />
+                <ui:Label name="room-name" text="Прихожая" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="hud-right-group" picking-mode="Ignore">
+                <ui:Label name="clock-display" text="23:42" class="hud-pill mono hud-right-pill" picking-mode="Ignore" />
+                <ui:Label text="Tab — Монитор состояний" class="hud-pill hud-hint-text hud-right-pill" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Center Crosshair -->
+        <ui:VisualElement name="crosshair" class="hidden" picking-mode="Ignore" />
+
+        <!-- Multi-action Interact Card -->
+        <ui:VisualElement name="interact-card" class="hidden" picking-mode="Ignore">
+            <ui:VisualElement class="interact-header" picking-mode="Ignore">
+                <ui:Label name="interact-title" text="Объект" picking-mode="Ignore" />
+                <ui:VisualElement class="interact-status-wrap" picking-mode="Ignore">
+                    <ui:VisualElement name="interact-status-dot" class="toggle-dot hidden" picking-mode="Ignore" />
+                    <ui:Label name="interact-status" text="" class="interact-badge hidden" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="interact-actions" class="interact-list" picking-mode="Ignore" />
+            <ui:VisualElement class="interact-footer" picking-mode="Ignore">
+                <ui:Label text="Колёсико / 1–3 — выбор" class="interact-footer-text" picking-mode="Ignore" />
+                <ui:Label text="E / ЛКМ — выполнить" class="interact-footer-text" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Peephole Overlay -->
+        <ui:VisualElement name="peephole-overlay" class="hidden" picking-mode="Ignore">
+            <ui:VisualElement class="peephole-row" picking-mode="Ignore">
+                <ui:VisualElement class="peephole-bar" picking-mode="Ignore" />
+                <ui:VisualElement class="peephole-col" picking-mode="Ignore">
+                    <ui:VisualElement class="peephole-bar" picking-mode="Ignore" />
+                    <ui:VisualElement name="peephole-lens" picking-mode="Ignore" />
+                    <ui:VisualElement class="peephole-bar" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="peephole-bar" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="peephole-hint" text="Нажмите E, ПКМ или Esc, чтобы отойти от глазка" class="peephole-hint" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- Toast Box -->
+        <ui:VisualElement name="toast-box" class="hidden" picking-mode="Ignore">
+            <ui:Label name="toast-label" text="" class="toast-pill" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- State HUD (Tab) -->
+        <ui:VisualElement name="state-hud" class="hidden" picking-mode="Ignore">
+            <ui:VisualElement class="state-hud-title" picking-mode="Ignore">
+                <ui:Label text="МОНИТОР APARTMENTSTATE" class="state-hud-title-text" picking-mode="Ignore" />
+                <ui:Label text="TAB" class="state-hud-tag" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="state-hud-body" class="state-hud-body" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- Start / Pause Menu Overlay -->
+        <ui:VisualElement name="overlay-menu">
+            <ui:VisualElement class="menu-card">
+                <ui:Label text="ИНТЕРАКТИВНЫЙ 3D ПРОТОТИП" class="menu-badge" />
+                <ui:Label text="ОДНУШКА" class="menu-title" />
+                <ui:Label text="Исследуй позднюю ночную квартиру с проработанным окружением: окно с тремя режимами ручки, микроволновка с кнопками и таймером, глазок, электронный звонок, электрощиток, кухня с ящиками и шкафами, полый шкаф в комнате, а также коридорчик с отдельными ванной и туалетом." class="menu-subtitle" />
+                <ui:Button name="btn-start" text="Войти в квартиру" class="btn-primary" />
+                <ui:VisualElement class="controls-grid">
+                    <ui:VisualElement class="control-item">
+                        <ui:Label text="W A S D" class="kbd" />
+                        <ui:Label text="Передвижение" class="control-desc" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="control-item">
+                        <ui:Label text="Мышь" class="kbd" />
+                        <ui:Label text="Обзор" class="control-desc" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="control-item">
+                        <ui:Label text="1–3 / Колесо" class="kbd" />
+                        <ui:Label text="Выбор действия" class="control-desc" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="control-item">
+                        <ui:Label text="E / ЛКМ" class="kbd" />
+                        <ui:Label text="Взаимодействие" class="control-desc" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="control-item">
+                        <ui:Label text="Tab" class="kbd" />
+                        <ui:Label text="Монитор состояний" class="control-desc" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="control-item">
+                        <ui:Label text="Esc" class="kbd" />
+                        <ui:Label text="Пауза / Курсор" class="control-desc" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
