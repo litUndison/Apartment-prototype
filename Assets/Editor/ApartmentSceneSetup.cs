@@ -902,13 +902,13 @@ namespace ApartmentSim.EditorTools
             AddBox("Frame_Toilet_E",   0.022f, 2.062f,  0.075f, -4.471f, 1.044f,  1.8875f, m.trim, arch, null, false, true);
             AddBox("Frame_Toilet_Top", 0.72f,  0.025f,  0.16f,  -4.82f,  2.0875f, 1.92f,   m.trim, arch, null, false, true);
 
-            // 5. Ceiling Lamps (shadow-casting PointLights inside each hemisphere fixture — uniform 360° illumination, zero wall bleed)
-            CreateCeilingLampZone("hallway",  null,      -2.73f,  1.88f, 1.00f, Hex("#ffcf8b"),  8.5f,  9.5f, 172f, 138f, 0f, 0f, Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
-            CreateCeilingLampZone("corridor", "hallway", -5.22f,  1.27f, 0.75f, Hex("#ffd294"),  6.5f,  8.0f, 170f, 135f, 0f, 0f, Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
-            CreateCeilingLampZone("room",     null,       1.20f, -0.35f, 1.05f, Hex("#ffd79e"), 11.5f, 14.0f, 174f, 144f, 0f, 0f, Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
-            CreateCeilingLampZone("kitchen",  null,      -2.73f, -1.70f, 0.95f, Hex("#ffe6bd"), 10.5f, 11.0f, 172f, 140f, 0f, 0f, Vector3.zero, -0.35f, arch, lightsRoot, m, meshes, ceilingRigs);
-            CreateCeilingLampZone("bathroom", null,      -5.52f, -0.62f, 0.90f, Hex("#e2f2ff"),  9.5f,  8.0f, 168f, 132f, 0f, 0f, Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
-            CreateCeilingLampZone("toilet",   null,      -5.32f,  2.59f, 0.78f, Hex("#fff0d4"),  8.0f,  7.5f, 166f, 130f, 0f, 0f, Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
+            // 5. Ceiling Lamps (148-deg shadow-casting SpotLights + fixture-centered fill < wall distance: 1 shadow map per room, WebGL-safe)
+            CreateCeilingLampZone("hallway",  null,      -2.73f,  1.88f, 1.00f, Hex("#ffcf8b"), 13.5f, 10.0f, 148f, 115f, 1.45f, 2.40f, Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
+            CreateCeilingLampZone("corridor", "hallway", -5.22f,  1.27f, 0.75f, Hex("#ffd294"), 10.5f,  8.5f, 146f, 112f, 0f,    0f,    Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
+            CreateCeilingLampZone("room",     null,       1.20f, -0.35f, 1.05f, Hex("#ffd79e"), 16.5f, 16.0f, 152f, 120f, 2.25f, 3.00f, Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
+            CreateCeilingLampZone("kitchen",  null,      -2.73f, -1.70f, 0.95f, Hex("#ffe6bd"), 16.0f, 12.0f, 148f, 115f, 1.45f, 2.60f, Vector3.zero, -0.35f, arch, lightsRoot, m, meshes, ceilingRigs);
+            CreateCeilingLampZone("bathroom", null,      -5.52f, -0.62f, 0.90f, Hex("#e2f2ff"), 16.0f,  9.0f, 146f, 112f, 0f,    0f,    Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
+            CreateCeilingLampZone("toilet",   null,      -5.32f,  2.59f, 0.78f, Hex("#fff0d4"), 14.0f,  8.0f, 144f, 110f, 0f,    0f,    Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
 
             // Moonlight SpotLight shining strictly through the room window
             var moonGo = new GameObject("MoonLight");
@@ -1023,17 +1023,20 @@ namespace ApartmentSim.EditorTools
             shadeMr.sharedMaterial = SaveMatAsset(shadeMat, $"{MatDir}/Shade_{key}.mat");
             shadeMr.shadowCastingMode = ShadowCastingMode.Off;
 
-            // Shadow-casting PointLight (uniform 6-face cubemap shadows: no cone distortion, no corner bleed)
-            var spotGo = new GameObject($"PointLight_{key}");
+            // Shadow-casting SpotLight (1 shadow map per zone, safe for WebGL shadow atlas)
+            var spotGo = new GameObject($"SpotLight_{key}");
             spotGo.transform.SetParent(lightsRoot, false);
-            spotGo.transform.position = new Vector3(x, 2.58f, -threeZ);
+            spotGo.transform.position = new Vector3(x, 2.65f, -threeZ);
+            spotGo.transform.LookAt(new Vector3(x, 0f, -(threeZ + targetThreeOffsetZ)));
             var spot = spotGo.AddComponent<Light>();
-            spot.type = LightType.Point;
+            spot.type = LightType.Spot;
             spot.color = color;
             spot.intensity = spotIntensity;
             spot.range = range;
+            spot.spotAngle = spotAngle;
+            spot.innerSpotAngle = innerAngle;
             spot.shadows = LightShadows.Soft;
-            spot.shadowNearPlane = 0.15f;
+            spot.shadowNearPlane = 0.25f;
             var uLight = spotGo.AddComponent<UniversalAdditionalLightData>();
             uLight.usePipelineSettings = true;
 
@@ -1940,15 +1943,18 @@ namespace ApartmentSim.EditorTools
             AddMwBtn("mw_btn_start", "Кнопка СВЧ (СТАРТ)",    "СТАРТ", panelX,          0.105f, 0.118f, 0.036f, "#14422a", "#86efac", "#22c55e");
             AddMwBtn("mw_btn_stop",  "Кнопка СВЧ (СТОП/СБРОС)","СТОП", panelX,          0.060f, 0.118f, 0.034f, "#471a1a", "#fca5a5", "#ef4444");
 
-            var mwLightGo = new GameObject("PointLight_Microwave");
+            var mwLightGo = new GameObject("SpotLight_Microwave");
             mwLightGo.transform.SetParent(lightsRoot, false);
-            mwLightGo.transform.position = new Vector3(-2.69f, 1.04f, 3.44f);
+            mwLightGo.transform.position = new Vector3(-2.69f, 1.12f, 3.55f);
+            mwLightGo.transform.LookAt(new Vector3(-2.69f, 0.90f, 3.25f));
             var mwL = mwLightGo.AddComponent<Light>();
-            mwL.type = LightType.Point;
+            mwL.type = LightType.Spot;
             mwL.color = Hex("#ffba52");
             mwL.intensity = 0f;
-            mwL.range = 0.42f;
-            mwL.shadows = LightShadows.Soft;
+            mwL.range = 0.48f;
+            mwL.spotAngle = 115f;
+            mwL.innerSpotAngle = 70f;
+            mwL.shadows = LightShadows.Hard;
             mwL.shadowNearPlane = 0.05f;
             var mwULight = mwLightGo.AddComponent<UniversalAdditionalLightData>();
             mwULight.usePipelineSettings = true;
