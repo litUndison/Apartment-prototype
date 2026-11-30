@@ -29,6 +29,7 @@ namespace ApartmentSim.Core
         public float yawDeg = 14.3239f;  // -(-0.25 rad)
         public float pitchDeg = 2.8648f; // -(-0.05 rad)
         public bool isLocked = false;
+        [HideInInspector] public Vector2 mobileMoveInput;
 
         private float _bobTimer;
         private float _stepAccum;
@@ -83,25 +84,29 @@ namespace ApartmentSim.Core
             }
         }
 
-        public void TickLook()
+        public void AddLookDelta(Vector2 delta, float sensitivityScale = 1f)
         {
-            if (!isLocked || Mouse.current == null) return;
+            if (!isLocked || delta.sqrMagnitude < 0.0001f) return;
 
-            Vector2 delta = Mouse.current.delta.ReadValue();
-            if (delta.sqrMagnitude < 0.0001f) return;
-
+            float sens = mouseSensitivity * sensitivityScale;
             if (state != null && state.inPeephole)
             {
                 float maxYaw = 0.32f * Mathf.Rad2Deg;
                 float maxPitch = 0.25f * Mathf.Rad2Deg;
-                _peepYawDeg = Mathf.Clamp(_peepYawDeg + delta.x * mouseSensitivity * 0.45f, -maxYaw, maxYaw);
-                _peepPitchDeg = Mathf.Clamp(_peepPitchDeg - delta.y * mouseSensitivity * 0.45f, -maxPitch, maxPitch);
+                _peepYawDeg = Mathf.Clamp(_peepYawDeg + delta.x * sens * 0.45f, -maxYaw, maxYaw);
+                _peepPitchDeg = Mathf.Clamp(_peepPitchDeg - delta.y * sens * 0.45f, -maxPitch, maxPitch);
                 return;
             }
 
-            yawDeg += delta.x * mouseSensitivity;
+            yawDeg += delta.x * sens;
             float maxP = (Mathf.PI * 0.5f - 0.08f) * Mathf.Rad2Deg;
-            pitchDeg = Mathf.Clamp(pitchDeg - delta.y * mouseSensitivity, -maxP, maxP);
+            pitchDeg = Mathf.Clamp(pitchDeg - delta.y * sens, -maxP, maxP);
+        }
+
+        public void TickLook()
+        {
+            if (!isLocked || Mouse.current == null) return;
+            AddLookDelta(Mouse.current.delta.ReadValue());
         }
 
         public void TickMovement(float dt, System.Action<string> onRoomChanged)
@@ -113,21 +118,28 @@ namespace ApartmentSim.Core
             }
 
             Keyboard kb = Keyboard.current;
-            if (kb == null) return;
-
             float yawRad = yawDeg * Mathf.Deg2Rad;
             Vector3 forward = new Vector3(Mathf.Sin(yawRad), 0f, Mathf.Cos(yawRad));
             Vector3 right = new Vector3(Mathf.Cos(yawRad), 0f, -Mathf.Sin(yawRad));
             Vector3 move = Vector3.zero;
 
-            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move += forward;
-            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move -= forward;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move += right;
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move -= right;
+            if (kb != null)
+            {
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move += forward;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move -= forward;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move += right;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move -= right;
+            }
+
+            if (mobileMoveInput.sqrMagnitude > 0.002f)
+            {
+                move += forward * mobileMoveInput.y + right * mobileMoveInput.x;
+            }
 
             if (move.sqrMagnitude > 0.0001f)
             {
-                move = move.normalized * (moveSpeed * dt);
+                Vector3 dir = move.sqrMagnitude > 1f ? move.normalized : move;
+                move = dir * (moveSpeed * dt);
 
                 float nextX = playerPos.x + move.x;
                 if (colliderRegistry == null || !colliderRegistry.CollidesAt(nextX, playerPos.z, radius, state))

@@ -62,6 +62,8 @@ namespace ApartmentSim.Core
         private float _flickerTimer;
         private int _lastDrainingCount;
         private bool _hasEnteredOnce;
+        private bool _mobilePlaying;
+        [HideInInspector] public bool isMobileMode;
 
         // Smooth animation states (radians)
         private float _windowSideAngle;
@@ -107,7 +109,15 @@ namespace ApartmentSim.Core
                 playerController.ResetToDefaultSpawn();
             }
 
-            hud?.Initialize(OnStartOrResumeClicked);
+            isMobileMode = Application.isMobilePlatform || (Touchscreen.current != null && Mouse.current == null);
+            hud?.Initialize(
+                OnStartOrResumeClicked,
+                ExecuteActionAt,
+                OnMobilePauseClicked,
+                () => hud?.ToggleStateHud(state),
+                ExitPeephole,
+                OnTouchLookDelta);
+            hud?.SetMobileMode(isMobileMode, false);
             hud?.SetClock(state.GetFormattedClock());
             hud?.SetRoomName(state.playerRoom);
 
@@ -122,11 +132,28 @@ namespace ApartmentSim.Core
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             _elapsedTime += dt;
 
+            if (!isMobileMode && Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
+            {
+                isMobileMode = true;
+                hud?.SetMobileMode(true, _mobilePlaying || (playerController != null && playerController.isLocked));
+                if (playerController != null && playerController.isLocked)
+                {
+                    _mobilePlaying = true;
+                    UnlockPointer();
+                }
+            }
+
             SyncLockState();
             HandleInput();
 
-            playerController?.TickLook();
-            playerController?.TickMovement(dt, room => hud?.SetRoomName(room));
+            if (playerController != null)
+            {
+                playerController.mobileMoveInput = (isMobileMode && _mobilePlaying && hud != null)
+                    ? hud.MobileMoveInput
+                    : Vector2.zero;
+                if (!isMobileMode) playerController.TickLook();
+                playerController.TickMovement(dt, room => hud?.SetRoomName(room));
+            }
 
             UpdateAnimations(dt);
             playerController?.UpdateCameraTransform();
@@ -136,7 +163,9 @@ namespace ApartmentSim.Core
         private void SyncLockState()
         {
             if (playerController == null) return;
-            bool cursorLocked = UnityEngine.Cursor.lockState == CursorLockMode.Locked;
+            bool cursorLocked = isMobileMode
+                ? _mobilePlaying
+                : (UnityEngine.Cursor.lockState == CursorLockMode.Locked);
 
             if (cursorLocked != playerController.isLocked)
             {
@@ -147,6 +176,7 @@ namespace ApartmentSim.Core
                     playerController.ClearDebugCamera();
                     hud?.SetMenuVisible(false, true);
                     hud?.SetHudTopVisible(true);
+                    hud?.SetMobileMode(isMobileMode, true);
                     if (!state.inPeephole) hud?.SetCrosshairVisible(true);
                 }
                 else
@@ -155,6 +185,7 @@ namespace ApartmentSim.Core
                     ClearHover();
                     hud?.SetCrosshairVisible(false);
                     hud?.HideInteractCard();
+                    hud?.SetMobileMode(isMobileMode, false);
                     if (!playerController.HasDebugCamera)
                     {
                         hud?.SetMenuVisible(true, _hasEnteredOnce);
@@ -166,7 +197,39 @@ namespace ApartmentSim.Core
         private void OnStartOrResumeClicked()
         {
             audioEngine?.Init();
-            RequestPointerLock();
+            if (isMobileMode)
+            {
+                _mobilePlaying = true;
+                SyncLockState();
+            }
+            else
+            {
+                RequestPointerLock();
+            }
+        }
+
+        private void OnMobilePauseClicked()
+        {
+            _mobilePlaying = false;
+            SyncLockState();
+        }
+
+        private void OnTouchLookDelta(Vector2 delta)
+        {
+            if (isMobileMode && _mobilePlaying && playerController != null)
+            {
+                playerController.AddLookDelta(delta, 1.45f);
+            }
+        }
+
+        private void ExecuteActionAt(int index)
+        {
+            if (_hoveredTarget == null) return;
+            List<InteractAction> actions = _hoveredTarget.GetActions(this);
+            if (index < 0 || index >= actions.Count) return;
+            _selectedActionIndex = index;
+            RenderInteractCard();
+            ExecuteSelectedAction();
         }
 
         public void RequestPointerLock()
@@ -220,7 +283,7 @@ namespace ApartmentSim.Core
                 return;
             }
 
-            if (mouse != null && _hoveredTarget != null)
+            if (!isMobileMode && mouse != null && _hoveredTarget != null)
             {
                 float scrollY = mouse.scroll.ReadValue().y;
                 if (Mathf.Abs(scrollY) > 0.01f)

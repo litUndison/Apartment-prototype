@@ -36,15 +36,47 @@ namespace ApartmentSim.UI
         private VisualElement _stateHudBody;
         private VisualElement _overlayMenu;
         private Button _btnStart;
+        private VisualElement _mobileControls;
+        private VisualElement _mobileLookZone;
+        private VisualElement _mobileJoystickZone;
+        private VisualElement _mobileJoystickKnob;
+        private Button _mobileBtnState;
+        private Button _mobileBtnPause;
+        private Button _mobileBtnExitPeephole;
+        private Label _interactFooterLeft;
+        private Label _interactFooterRight;
 
         private float _toastTimer;
         private Texture2D _peepholeTex;
         private Action _onStartClicked;
+        private Action<int> _onActionClicked;
+        private Action _onPauseClicked;
+        private Action _onStateHudClicked;
+        private Action _onExitPeepholeClicked;
+        private Action<Vector2> _onTouchLookDelta;
+        private Vector2 _mobileMoveInput;
+        private int _joyPointerId = -1;
+        private int _lookPointerId = -1;
+        private Vector2 _lastLookPos;
+        private bool _mobileMode;
         private bool _bound;
 
-        public void Initialize(Action onStartClicked)
+        public Vector2 MobileMoveInput => _mobileMoveInput;
+
+        public void Initialize(
+            Action onStartClicked,
+            Action<int> onActionClicked = null,
+            Action onPauseClicked = null,
+            Action onStateHudClicked = null,
+            Action onExitPeepholeClicked = null,
+            Action<Vector2> onTouchLookDelta = null)
         {
             _onStartClicked = onStartClicked;
+            _onActionClicked = onActionClicked;
+            _onPauseClicked = onPauseClicked;
+            _onStateHudClicked = onStateHudClicked;
+            _onExitPeepholeClicked = onExitPeepholeClicked;
+            _onTouchLookDelta = onTouchLookDelta;
             if (uiDocument == null) uiDocument = GetComponent<UIDocument>();
             if (uiDocument == null) return;
 
@@ -69,6 +101,15 @@ namespace ApartmentSim.UI
             _stateHudBody = _root.Q<VisualElement>("state-hud-body");
             _overlayMenu = _root.Q<VisualElement>("overlay-menu");
             _btnStart = _root.Q<Button>("btn-start");
+            _mobileControls = _root.Q<VisualElement>("mobile-controls");
+            _mobileLookZone = _root.Q<VisualElement>("mobile-look-zone");
+            _mobileJoystickZone = _root.Q<VisualElement>("mobile-joystick-zone");
+            _mobileJoystickKnob = _root.Q<VisualElement>("mobile-joystick-knob");
+            _mobileBtnState = _root.Q<Button>("mobile-btn-state");
+            _mobileBtnPause = _root.Q<Button>("mobile-btn-pause");
+            _mobileBtnExitPeephole = _root.Q<Button>("mobile-btn-exit-peephole");
+            _interactFooterLeft = _root.Q<Label>("interact-footer-left");
+            _interactFooterRight = _root.Q<Label>("interact-footer-right");
 
             if (_peepholeTex == null) _peepholeTex = TextureFactory.PeepholeOverlay();
             if (_peepholeLens != null)
@@ -88,6 +129,19 @@ namespace ApartmentSim.UI
                 {
                     _btnStart.clicked += () => _onStartClicked?.Invoke();
                 }
+                if (_mobileBtnState != null)
+                {
+                    _mobileBtnState.clicked += () => _onStateHudClicked?.Invoke();
+                }
+                if (_mobileBtnPause != null)
+                {
+                    _mobileBtnPause.clicked += () => _onPauseClicked?.Invoke();
+                }
+                if (_mobileBtnExitPeephole != null)
+                {
+                    _mobileBtnExitPeephole.clicked += () => _onExitPeepholeClicked?.Invoke();
+                }
+                BindMobileTouchZones();
             }
             UpdatePeepholeLensSize(_root.layout.width, _root.layout.height);
 
@@ -155,9 +209,117 @@ namespace ApartmentSim.UI
         public void SetPeepholeVisible(bool visible)
         {
             _peepholeOverlay?.EnableInClassList("hidden", !visible);
+            _mobileBtnExitPeephole?.EnableInClassList("hidden", !(visible && _mobileMode));
             if (visible && _root != null)
             {
                 UpdatePeepholeLensSize(_root.layout.width, _root.layout.height);
+            }
+        }
+
+        public void SetMobileMode(bool enabled, bool isPlaying)
+        {
+            _mobileMode = enabled;
+            _root?.EnableInClassList("mobile-mode", enabled);
+            _mobileControls?.EnableInClassList("hidden", !(enabled && isPlaying));
+            if (_interactFooterLeft != null)
+            {
+                _interactFooterLeft.text = enabled ? "Нажмите пальцем на действие" : "Колёсико / 1–3 — выбор";
+            }
+            if (_interactFooterRight != null)
+            {
+                _interactFooterRight.EnableInClassList("hidden", enabled);
+            }
+            if (!enabled || !isPlaying)
+            {
+                ResetJoystick();
+                _lookPointerId = -1;
+            }
+        }
+
+        private void BindMobileTouchZones()
+        {
+            if (_mobileJoystickZone != null)
+            {
+                _mobileJoystickZone.RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    if (_joyPointerId != -1) return;
+                    _joyPointerId = evt.pointerId;
+                    _mobileJoystickZone.CapturePointer(evt.pointerId);
+                    UpdateJoystickFromLocal(evt.localPosition);
+                    evt.StopPropagation();
+                });
+                _mobileJoystickZone.RegisterCallback<PointerMoveEvent>(evt =>
+                {
+                    if (evt.pointerId != _joyPointerId) return;
+                    UpdateJoystickFromLocal(evt.localPosition);
+                    evt.StopPropagation();
+                });
+                void EndJoy(int pid)
+                {
+                    if (pid != _joyPointerId) return;
+                    if (_mobileJoystickZone.HasPointerCapture(pid)) _mobileJoystickZone.ReleasePointer(pid);
+                    ResetJoystick();
+                }
+                _mobileJoystickZone.RegisterCallback<PointerUpEvent>(evt => EndJoy(evt.pointerId));
+                _mobileJoystickZone.RegisterCallback<PointerCancelEvent>(evt => EndJoy(evt.pointerId));
+                _mobileJoystickZone.RegisterCallback<PointerCaptureOutEvent>(evt => { if (evt.pointerId == _joyPointerId) ResetJoystick(); });
+            }
+
+            if (_mobileLookZone != null)
+            {
+                _mobileLookZone.RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    if (_lookPointerId != -1) return;
+                    _lookPointerId = evt.pointerId;
+                    _lastLookPos = evt.position;
+                    _mobileLookZone.CapturePointer(evt.pointerId);
+                    evt.StopPropagation();
+                });
+                _mobileLookZone.RegisterCallback<PointerMoveEvent>(evt =>
+                {
+                    if (evt.pointerId != _lookPointerId) return;
+                    Vector2 cur = evt.position;
+                    Vector2 delta = cur - _lastLookPos;
+                    _lastLookPos = cur;
+                    // UI Toolkit Y increases downward, Mouse delta Y increases upward
+                    _onTouchLookDelta?.Invoke(new Vector2(delta.x, -delta.y));
+                    evt.StopPropagation();
+                });
+                void EndLook(int pid)
+                {
+                    if (pid != _lookPointerId) return;
+                    if (_mobileLookZone.HasPointerCapture(pid)) _mobileLookZone.ReleasePointer(pid);
+                    _lookPointerId = -1;
+                }
+                _mobileLookZone.RegisterCallback<PointerUpEvent>(evt => EndLook(evt.pointerId));
+                _mobileLookZone.RegisterCallback<PointerCancelEvent>(evt => EndLook(evt.pointerId));
+                _mobileLookZone.RegisterCallback<PointerCaptureOutEvent>(evt => { if (evt.pointerId == _lookPointerId) _lookPointerId = -1; });
+            }
+        }
+
+        private void UpdateJoystickFromLocal(Vector2 localPos)
+        {
+            float w = _mobileJoystickZone.layout.width;
+            float h = _mobileJoystickZone.layout.height;
+            Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
+            Vector2 offset = localPos - center;
+            const float maxRadius = 46f;
+            if (offset.magnitude > maxRadius) offset = offset.normalized * maxRadius;
+
+            _mobileMoveInput = new Vector2(offset.x / maxRadius, -offset.y / maxRadius);
+            if (_mobileJoystickKnob != null)
+            {
+                _mobileJoystickKnob.style.translate = new Translate(offset.x, offset.y, 0f);
+            }
+        }
+
+        private void ResetJoystick()
+        {
+            _joyPointerId = -1;
+            _mobileMoveInput = Vector2.zero;
+            if (_mobileJoystickKnob != null)
+            {
+                _mobileJoystickKnob.style.translate = new Translate(0f, 0f, 0f);
             }
         }
 
@@ -196,17 +358,30 @@ namespace ApartmentSim.UI
             _interactActions.Clear();
             for (int i = 0; i < actions.Count; i++)
             {
+                int actionIdx = i;
                 InteractAction act = actions[i];
                 var row = new VisualElement();
                 row.AddToClassList("interact-item");
+                row.pickingMode = act.disabled ? PickingMode.Ignore : PickingMode.Position;
                 if (i == selectedIdx) row.AddToClassList("selected");
                 if (act.disabled) row.AddToClassList("disabled");
 
                 var keyBadge = new Label((i + 1).ToString());
                 keyBadge.AddToClassList("action-key");
+                keyBadge.pickingMode = PickingMode.Ignore;
 
                 var label = new Label(act.label);
                 label.AddToClassList("action-label");
+                label.pickingMode = PickingMode.Ignore;
+
+                if (!act.disabled)
+                {
+                    row.RegisterCallback<PointerDownEvent>(evt =>
+                    {
+                        evt.StopPropagation();
+                        _onActionClicked?.Invoke(actionIdx);
+                    });
+                }
 
                 row.Add(keyBadge);
                 row.Add(label);

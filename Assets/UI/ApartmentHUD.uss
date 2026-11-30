@@ -499,3 +499,91 @@
     font-size: 13px;
     color: var(--text-muted);
 }
+
+/* Mobile Touch Controls */
+#mobile-controls {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+#mobile-look-zone {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+#mobile-joystick-zone {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    width: 170px;
+    height: 170px;
+    align-items: center;
+    justify-content: center;
+}
+
+#mobile-joystick-base {
+    width: 126px;
+    height: 126px;
+    border-radius: 63px;
+    background-color: rgba(15, 23, 42, 0.55);
+    border-width: 2px;
+    border-color: rgba(148, 163, 184, 0.35);
+    align-items: center;
+    justify-content: center;
+}
+
+#mobile-joystick-knob {
+    width: 52px;
+    height: 52px;
+    border-radius: 26px;
+    background-color: rgba(248, 250, 252, 0.78);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.9);
+}
+
+#mobile-top-actions {
+    position: absolute;
+    right: 16px;
+    top: 56px;
+    flex-direction: row;
+}
+
+.mobile-pill-btn {
+    background-color: rgba(15, 23, 42, 0.82);
+    border-width: 1px;
+    border-color: rgba(148, 163, 184, 0.35);
+    border-radius: 16px;
+    color: #f1f5f9;
+    font-size: 13px;
+    -unity-font-style: bold;
+    padding: 7px 14px;
+    margin-left: 8px;
+}
+
+.mobile-pill-btn:active {
+    background-color: rgba(245, 158, 11, 0.35);
+    border-color: rgba(245, 158, 11, 0.8);
+}
+
+.mobile-exit-peephole {
+    position: absolute;
+    bottom: 26px;
+    align-self: center;
+    padding: 10px 20px;
+    font-size: 14px;
+}
+
+.mobile-mode .interact-item {
+    padding: 10px 12px;
+    margin-bottom: 6px;
+}
+
+.mobile-mode .action-label {
+    font-size: 15px;
+}

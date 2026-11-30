@@ -905,7 +905,7 @@ namespace ApartmentSim.EditorTools
             // 5. Ceiling Lamps (148-deg shadow-casting SpotLights + fixture-centered fill < wall distance: 1 shadow map per room, WebGL-safe)
             CreateCeilingLampZone("hallway",  null,      -2.73f,  1.88f, 1.00f, Hex("#ffcf8b"), 13.5f, 10.0f, 148f, 115f, 1.45f, 2.40f, Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
             CreateCeilingLampZone("corridor", "hallway", -5.22f,  1.27f, 0.75f, Hex("#ffd294"), 10.5f,  8.5f, 146f, 112f, 0f,    0f,    Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
-            CreateCeilingLampZone("room",     null,       1.20f, -0.35f, 1.05f, Hex("#ffd79e"), 16.5f, 16.0f, 152f, 120f, 2.25f, 3.00f, Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
+            CreateCeilingLampZone("room",     null,       1.20f, -0.35f, 1.05f, Hex("#ffd79e"), 17.5f,  8.5f, 156f, 124f, 2.25f, 3.00f, Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
             CreateCeilingLampZone("kitchen",  null,      -2.73f, -1.70f, 0.95f, Hex("#ffe6bd"), 16.0f, 12.0f, 148f, 115f, 1.45f, 2.60f, Vector3.zero, -0.35f, arch, lightsRoot, m, meshes, ceilingRigs);
             CreateCeilingLampZone("bathroom", null,      -5.52f, -0.62f, 0.90f, Hex("#e2f2ff"), 16.0f,  9.0f, 146f, 112f, 0f,    0f,    Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
             CreateCeilingLampZone("toilet",   null,      -5.32f,  2.59f, 0.78f, Hex("#fff0d4"), 14.0f,  8.0f, 144f, 110f, 0f,    0f,    Vector3.zero,  0f,    arch, lightsRoot, m, meshes, ceilingRigs);
@@ -1018,9 +1018,15 @@ namespace ApartmentSim.EditorTools
             var shadeMat = new Material(m.ceiling);
             shadeMat.SetColor("_BaseColor", Hex("#f4ead4"));
             shadeMat.SetFloat("_Smoothness", 0.55f);
+            shadeMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             shadeMat.EnableKeyword("_EMISSION");
             shadeMat.SetColor("_EmissionColor", new Color(1f, 0.788f, 0.471f) * 1.85f);
-            shadeMr.sharedMaterial = SaveMatAsset(shadeMat, $"{MatDir}/Shade_{key}.mat");
+            var savedShadeMat = SaveMatAsset(shadeMat, $"{MatDir}/Shade_{key}.mat");
+            savedShadeMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            savedShadeMat.EnableKeyword("_EMISSION");
+            savedShadeMat.SetColor("_EmissionColor", new Color(1f, 0.788f, 0.471f) * 1.85f);
+            EditorUtility.SetDirty(savedShadeMat);
+            shadeMr.sharedMaterial = savedShadeMat;
             shadeMr.shadowCastingMode = ShadowCastingMode.Off;
 
             // Shadow-casting SpotLight (1 shadow map per zone, safe for WebGL shadow atlas)
